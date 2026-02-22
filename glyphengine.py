@@ -10,6 +10,22 @@ from PySide6.QtCore import Qt
 class GlyphGeneratorApp(QMainWindow):
     def __init__(self):
         super().__init__()
+        
+        # ==========================================
+        # CONFIGURATION VARIABLES
+        # ==========================================
+        self.base_height = 200        # Main canvas height in pixels
+        self.preview_height = 20      # Small preview height in pixels
+        self.canvas_padding = 30      # Fixed padding in pixels for all sides
+        
+        # Map the dropdown index to a (columns, rows) grid tuple
+        self.grid_configs = {
+            0: (3, 3), # 1:1 Square
+            1: (6, 3), # 2:3 A bit wider
+            2: (12, 3)  # 1:3 Quite wide
+        }
+        # ==========================================
+
         self.setWindowTitle("Conlang Glyph Generator")
         self.resize(1280, 720)
 
@@ -21,7 +37,6 @@ class GlyphGeneratorApp(QMainWindow):
         controls_panel = QWidget()
         controls_layout = QHBoxLayout(controls_panel)
 
-        # 1. Aspect Ratio
         self.ratio_label = QLabel("Glyph Shape:")
         controls_layout.addWidget(self.ratio_label)
         
@@ -32,7 +47,6 @@ class GlyphGeneratorApp(QMainWindow):
         self.ratio_combo.currentIndexChanged.connect(self.update_canvas_size)
         controls_layout.addWidget(self.ratio_combo)
 
-        # 2. Stroke Width
         self.width_label = QLabel("Stroke Width: 5")
         controls_layout.addWidget(self.width_label)
         
@@ -44,19 +58,17 @@ class GlyphGeneratorApp(QMainWindow):
         self.width_slider.valueChanged.connect(self.update_width_label)
         controls_layout.addWidget(self.width_slider)
 
-        # 3. Density (Number of Strokes)
-        self.density_label = QLabel("Density: 4 strokes")
+        self.density_label = QLabel("Density: 6 strokes")
         controls_layout.addWidget(self.density_label)
         
         self.density_slider = QSlider(Qt.Orientation.Horizontal)
         self.density_slider.setMinimum(1)
-        self.density_slider.setMaximum(15) # Max 15 lines before it gets too messy
-        self.density_slider.setValue(4)
+        self.density_slider.setMaximum(25) 
+        self.density_slider.setValue(6)
         self.density_slider.setFixedWidth(120)
         self.density_slider.valueChanged.connect(self.update_density_label)
         controls_layout.addWidget(self.density_slider)
 
-        # 4. Buttons
         self.generate_btn = QPushButton("Generate Glyph")
         self.generate_btn.clicked.connect(self.generate_random_glyph)
         controls_layout.addWidget(self.generate_btn)
@@ -106,8 +118,6 @@ class GlyphGeneratorApp(QMainWindow):
         main_layout.setStretch(0, 0) 
         main_layout.setStretch(1, 1) 
 
-        self.base_height = 200 
-        self.preview_height = 20 
         self.update_canvas_size()
 
     def update_width_label(self, value):
@@ -147,26 +157,26 @@ class GlyphGeneratorApp(QMainWindow):
         
         pen = QPen(QColor("black"))
         pen.setWidth(stroke_width)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap)   # Flat, squared-off stroke ends
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin) # Smooth, rounded internal corners
 
         w = self.scene.width()
         h = self.scene.height()
         
-        # Create a margin so lines don't touch the absolute edge of the image
-        margin_x = w * 0.15
-        margin_y = h * 0.15
+        # Use fixed padding directly
+        pad = self.canvas_padding
         
-        # Define a 3x3 grid of (x, y) coordinates
-        x_coords = [margin_x, w / 2, w - margin_x]
-        y_coords = [margin_y, h / 2, h - margin_y]
+        ratio_index = self.ratio_combo.currentIndex()
+        cols, rows = self.grid_configs[ratio_index]
         
-        # Create a list of all 9 possible points
+        # Calculate X and Y coordinates with fixed padding
+        x_coords = [pad + i * ((w - 2 * pad) / (cols - 1)) for i in range(cols)]
+        y_coords = [pad + i * ((h - 2 * pad) / (rows - 1)) for i in range(rows)]
+        
         grid_points = [(x, y) for x in x_coords for y in y_coords]
 
         # Draw random strokes
         for _ in range(num_strokes):
-            # Randomly select two distinct points from our grid
             p1, p2 = random.sample(grid_points, 2)
             self.scene.addLine(p1[0], p1[1], p2[0], p2[1], pen)
 
