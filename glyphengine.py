@@ -14,15 +14,18 @@ class GlyphGeneratorApp(QMainWindow):
         # ==========================================
         # CONFIGURATION VARIABLES
         # ==========================================
-        self.base_height = 200        # Main canvas height in pixels
-        self.preview_height = 20      # Small preview height in pixels
-        self.canvas_padding = 30      # Fixed padding in pixels for all sides
+        self.base_height = 200           
+        self.preview_height = 32         
+        self.canvas_padding = 10         
         
-        # Map the dropdown index to a (columns, rows) grid tuple
+        self.default_stroke_width = 6    
+        self.default_density = 10        
+        self.max_seed = 4096             # Maximum value for the random seed
+        
         self.grid_configs = {
             0: (3, 3), # 1:1 Square
-            1: (6, 3), # 2:3 A bit wider
-            2: (12, 3)  # 1:3 Quite wide
+            1: (5, 3), # 2:3 A bit wider
+            2: (9, 3)  # 1:3 Quite wide
         }
         # ==========================================
 
@@ -37,6 +40,7 @@ class GlyphGeneratorApp(QMainWindow):
         controls_panel = QWidget()
         controls_layout = QHBoxLayout(controls_panel)
 
+        # 1. Aspect Ratio
         self.ratio_label = QLabel("Glyph Shape:")
         controls_layout.addWidget(self.ratio_label)
         
@@ -47,33 +51,48 @@ class GlyphGeneratorApp(QMainWindow):
         self.ratio_combo.currentIndexChanged.connect(self.update_canvas_size)
         controls_layout.addWidget(self.ratio_combo)
 
-        self.width_label = QLabel("Stroke Width: 5")
+        # 2. Seed Slider (NEW)
+        self.seed_label = QLabel("Seed: 1")
+        controls_layout.addWidget(self.seed_label)
+        
+        self.seed_slider = QSlider(Qt.Orientation.Horizontal)
+        self.seed_slider.setMinimum(1)
+        self.seed_slider.setMaximum(self.max_seed)
+        self.seed_slider.setValue(1)
+        self.seed_slider.setFixedWidth(120)
+        self.seed_slider.valueChanged.connect(self.update_seed_label)
+        controls_layout.addWidget(self.seed_slider)
+
+        # 3. Stroke Width
+        self.width_label = QLabel(f"Stroke Width: {self.default_stroke_width}")
         controls_layout.addWidget(self.width_label)
         
         self.width_slider = QSlider(Qt.Orientation.Horizontal)
         self.width_slider.setMinimum(1)
         self.width_slider.setMaximum(20)
-        self.width_slider.setValue(5)
-        self.width_slider.setFixedWidth(120)
+        self.width_slider.setValue(self.default_stroke_width)
+        self.width_slider.setFixedWidth(100)
         self.width_slider.valueChanged.connect(self.update_width_label)
         controls_layout.addWidget(self.width_slider)
 
-        self.density_label = QLabel("Density: 6 strokes")
+        # 4. Density
+        self.density_label = QLabel(f"Density: {self.default_density}")
         controls_layout.addWidget(self.density_label)
         
         self.density_slider = QSlider(Qt.Orientation.Horizontal)
         self.density_slider.setMinimum(1)
         self.density_slider.setMaximum(25) 
-        self.density_slider.setValue(6)
-        self.density_slider.setFixedWidth(120)
+        self.density_slider.setValue(self.default_density)
+        self.density_slider.setFixedWidth(100)
         self.density_slider.valueChanged.connect(self.update_density_label)
         controls_layout.addWidget(self.density_slider)
 
-        self.generate_btn = QPushButton("Generate Glyph")
-        self.generate_btn.clicked.connect(self.generate_random_glyph)
+        # 5. Buttons
+        self.generate_btn = QPushButton("Randomize Seed")
+        self.generate_btn.clicked.connect(self.randomize_seed)
         controls_layout.addWidget(self.generate_btn)
 
-        self.save_btn = QPushButton("Save as Image")
+        self.save_btn = QPushButton("Save Image")
         self.save_btn.clicked.connect(self.save_image)
         controls_layout.addWidget(self.save_btn)
 
@@ -120,13 +139,24 @@ class GlyphGeneratorApp(QMainWindow):
 
         self.update_canvas_size()
 
+    # --- UI UPDATE METHODS ---
+    def update_seed_label(self, value):
+        self.seed_label.setText(f"Seed: {value}")
+        self.generate_random_glyph()
+
     def update_width_label(self, value):
         self.width_label.setText(f"Stroke Width: {value}")
         self.generate_random_glyph()
 
     def update_density_label(self, value):
-        self.density_label.setText(f"Density: {value} strokes")
+        self.density_label.setText(f"Density: {value}")
         self.generate_random_glyph()
+
+    def randomize_seed(self):
+        # Pick a random seed and update the slider. 
+        # The slider's valueChanged signal will automatically trigger the drawing!
+        new_seed = random.randint(1, self.max_seed)
+        self.seed_slider.setValue(new_seed)
 
     def update_canvas_size(self):
         index = self.ratio_combo.currentIndex()
@@ -149,33 +179,36 @@ class GlyphGeneratorApp(QMainWindow):
         
         self.generate_random_glyph()
 
+    # --- DRAWING LOGIC ---
     def generate_random_glyph(self):
         self.scene.clear()
+        
+        # 1. Reset the random engine using the seed slider's value
+        current_seed = self.seed_slider.value()
+        random.seed(current_seed)
         
         stroke_width = self.width_slider.value()
         num_strokes = self.density_slider.value()
         
         pen = QPen(QColor("black"))
         pen.setWidth(stroke_width)
-        pen.setCapStyle(Qt.PenCapStyle.SquareCap)   # Flat, squared-off stroke ends
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin) # Smooth, rounded internal corners
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap)   
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin) 
 
         w = self.scene.width()
         h = self.scene.height()
-        
-        # Use fixed padding directly
         pad = self.canvas_padding
         
         ratio_index = self.ratio_combo.currentIndex()
         cols, rows = self.grid_configs[ratio_index]
         
-        # Calculate X and Y coordinates with fixed padding
         x_coords = [pad + i * ((w - 2 * pad) / (cols - 1)) for i in range(cols)]
         y_coords = [pad + i * ((h - 2 * pad) / (rows - 1)) for i in range(rows)]
         
         grid_points = [(x, y) for x in x_coords for y in y_coords]
 
-        # Draw random strokes
+        # 2. Because the seed is locked above, this loop will always pick 
+        # the exact same sequence of points for a given seed number.
         for _ in range(num_strokes):
             p1, p2 = random.sample(grid_points, 2)
             self.scene.addLine(p1[0], p1[1], p2[0], p2[1], pen)
