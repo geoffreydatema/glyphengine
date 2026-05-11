@@ -20,12 +20,13 @@ class GlyphGeneratorApp(QMainWindow):
         
         self.default_stroke_width = 6    
         self.default_density = 10        
-        self.max_seed = 4096             # Maximum value for the random seed
+        self.max_seed = 4096             
         
+        # Updated to perfectly match your new 1:1, 2:1, and 3:1 scaling
         self.grid_configs = {
             0: (3, 3), # 1:1 Square
-            1: (5, 3), # 2:3 A bit wider
-            2: (9, 3)  # 1:3 Quite wide
+            1: (6, 3), # 2:1 Double width
+            2: (9, 3)  # 3:1 Triple width
         }
         # ==========================================
 
@@ -40,18 +41,16 @@ class GlyphGeneratorApp(QMainWindow):
         controls_panel = QWidget()
         controls_layout = QHBoxLayout(controls_panel)
 
-        # 1. Aspect Ratio
         self.ratio_label = QLabel("Glyph Shape:")
         controls_layout.addWidget(self.ratio_label)
         
         self.ratio_combo = QComboBox()
         self.ratio_combo.addItem("1:1 (Square)")
-        self.ratio_combo.addItem("2:3 (A bit wider)")
-        self.ratio_combo.addItem("1:3 (Quite wide)")
+        self.ratio_combo.addItem("2:1 (Double width)")
+        self.ratio_combo.addItem("3:1 (Triple width)")
         self.ratio_combo.currentIndexChanged.connect(self.update_canvas_size)
         controls_layout.addWidget(self.ratio_combo)
 
-        # 2. Seed Slider (NEW)
         self.seed_label = QLabel("Seed: 1")
         controls_layout.addWidget(self.seed_label)
         
@@ -63,7 +62,6 @@ class GlyphGeneratorApp(QMainWindow):
         self.seed_slider.valueChanged.connect(self.update_seed_label)
         controls_layout.addWidget(self.seed_slider)
 
-        # 3. Stroke Width
         self.width_label = QLabel(f"Stroke Width: {self.default_stroke_width}")
         controls_layout.addWidget(self.width_label)
         
@@ -75,7 +73,6 @@ class GlyphGeneratorApp(QMainWindow):
         self.width_slider.valueChanged.connect(self.update_width_label)
         controls_layout.addWidget(self.width_slider)
 
-        # 4. Density
         self.density_label = QLabel(f"Density: {self.default_density}")
         controls_layout.addWidget(self.density_label)
         
@@ -87,7 +84,6 @@ class GlyphGeneratorApp(QMainWindow):
         self.density_slider.valueChanged.connect(self.update_density_label)
         controls_layout.addWidget(self.density_slider)
 
-        # 5. Buttons
         self.generate_btn = QPushButton("Randomize Seed")
         self.generate_btn.clicked.connect(self.randomize_seed)
         controls_layout.addWidget(self.generate_btn)
@@ -153,19 +149,19 @@ class GlyphGeneratorApp(QMainWindow):
         self.generate_random_glyph()
 
     def randomize_seed(self):
-        # Pick a random seed and update the slider. 
-        # The slider's valueChanged signal will automatically trigger the drawing!
         new_seed = random.randint(1, self.max_seed)
         self.seed_slider.setValue(new_seed)
 
     def update_canvas_size(self):
         index = self.ratio_combo.currentIndex()
+        
+        # Updated math to precisely match 1x, 2x, and 3x widths
         if index == 0:   
             width = self.base_height
         elif index == 1: 
-            width = int(self.base_height * 1.5)
+            width = self.base_height * 2
         else:            
-            width = int(self.base_height * 3)
+            width = self.base_height * 3
             
         self.scene.setSceneRect(0, 0, width, self.base_height)
         self.view.setFixedSize(width + 2, self.base_height + 2) 
@@ -183,7 +179,6 @@ class GlyphGeneratorApp(QMainWindow):
     def generate_random_glyph(self):
         self.scene.clear()
         
-        # 1. Reset the random engine using the seed slider's value
         current_seed = self.seed_slider.value()
         random.seed(current_seed)
         
@@ -207,8 +202,6 @@ class GlyphGeneratorApp(QMainWindow):
         
         grid_points = [(x, y) for x in x_coords for y in y_coords]
 
-        # 2. Because the seed is locked above, this loop will always pick 
-        # the exact same sequence of points for a given seed number.
         for _ in range(num_strokes):
             p1, p2 = random.sample(grid_points, 2)
             self.scene.addLine(p1[0], p1[1], p2[0], p2[1], pen)
